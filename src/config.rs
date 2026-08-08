@@ -3,8 +3,9 @@ use std::path::{Path, PathBuf};
 use serde::Deserialize;
 use tokio::fs::File;
 use tokio::io::AsyncReadExt;
+use toml::value::Datetime;
 
-fn f() -> bool {
+const fn f() -> bool {
     false
 }
 
@@ -24,11 +25,26 @@ pub struct WatchmenConfig {
 }
 
 #[derive(Debug, Deserialize)]
+#[serde(untagged)]
+pub enum ExecuteUntil {
+    Time {
+        time: Datetime,
+        #[serde(default = "f")]
+        allow_across_date: bool,
+    },
+    Duration {
+        secs: u64,
+    },
+}
+
+#[derive(Debug, Deserialize)]
 pub struct ExecuteConfig {
     pub executable: PathBuf,
     pub current_dir: Option<String>,
     pub param: Option<Vec<String>>,
     pub env: Option<Vec<EnvConfig>>,
+    pub until: Option<ExecuteUntil>,
+    pub handler: Option<PathBuf>,
 }
 
 #[derive(Debug, Deserialize)]

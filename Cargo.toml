@@ -6,31 +6,55 @@ edition = "2021"
 build = "build.rs"
 
 [dependencies]
-clap = { version = "4.1", features = ["derive"] }
-toml = "0.7"
+cfg-if = "1"
+toml = "0.8"
 anyhow = "1.0"
-thiserror = "1.0"
+thiserror = "2"
 chrono = "0.4"
-tracing = "0.1"
-tracing-subscriber = "0.3"
-tracing-appender = "0.2"
+
+[dependencies.clap]
+version = "4"
+features = ["derive"]
 
 [dependencies.serde]
-version = "1.0"
+version = "1"
 features = ["derive"]
 
 [dependencies.tokio]
-version = "1.26"
+version = "1"
 features = ["full"]
 
-[dependencies.tokio-util]
-version = "0.7"
-features = ["full"]
+[target.'cfg(windows)'.dependencies.windows]
+version = "0.61"
+features = [
+    "Win32_Foundation",
+    "Win32_System_Console",
+]
+
+[dependencies.tracing]
+version = "0.1"
+
+[dependencies.tracing-subscriber]
+version = "0.3"
+features = ["time", "local-time"]
+
+[dependencies.tracing-appender]
+version = "0.2"
 
 [dependencies.lettre]
-version = "0.10"
+version = "0.11"
 default-features = false
 features = ["smtp-transport", "hostname", "builder", "tokio1-rustls-tls"]
 
+[dependencies.mlua]
+version = "0.10"
+default-features = false
+features = ["lua54", "vendored", "async", "send"]
+
 [target.'cfg(windows)'.build-dependencies]
 winres = "0.1"
+
+[profile.release]
+codegen-units = 1
+lto = true
+strip = true
