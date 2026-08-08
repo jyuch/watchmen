@@ -29,7 +29,7 @@ fn time_until(
 ) -> anyhow::Result<std::time::Duration> {
     let today = base_time
         .date_naive()
-        .and_hms_opt(time.hour as u32, time.minute as u32, time.second as u32)
+        .and_hms_opt(time.hour as u32, time.minute as u32, time.second.unwrap_or(0) as u32)
         .context("Time part out of range in in configuration at execute.until")?;
     let today: DateTime<Local> = Local
         .from_local_datetime(&today)
@@ -40,7 +40,7 @@ fn time_until(
         .checked_add_days(Days::new(1))
         .unwrap(/* Adding one day can never push the DateTime out of range */)
         .date_naive()
-        .and_hms_opt(time.hour as u32, time.minute as u32, time.second as u32)
+        .and_hms_opt(time.hour as u32, time.minute as u32, time.second.unwrap_or(0) as u32)
         .context("Time part out of range in in configuration at execute.until")?;
     let tomorrow: DateTime<Local> = Local
         .from_local_datetime(&tomorrow)
