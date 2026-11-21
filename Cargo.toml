@@ -56,5 +56,10 @@ winres = "0.1"
 
 [profile.release]
 codegen-units = 1
+debug = "full"
 lto = true
-strip = true
+opt-level = "z"
+panic = "abort"
+split-debuginfo = "packed"
+strip = "symbols"
+incremental = true
