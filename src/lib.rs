@@ -2,7 +2,9 @@ pub mod config;
 pub mod console;
 pub mod error;
 pub mod execute;
+#[cfg(feature = "handler")]
 pub mod handler;
+#[cfg(feature = "mail")]
 pub mod mail;
 pub mod schedule;
 

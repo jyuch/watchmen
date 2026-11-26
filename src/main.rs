@@ -6,11 +6,14 @@ use tracing_subscriber::fmt::time;
 use tracing_subscriber::layer::SubscriberExt;
 use tracing_subscriber::util::SubscriberInitExt;
 
+use watchmen::config;
 use watchmen::config::Config;
 use watchmen::console::detach_console;
 use watchmen::execute::execute;
+#[cfg(feature = "handler")]
 use watchmen::handler::handle;
-use watchmen::{config, mail};
+#[cfg(feature = "mail")]
+use watchmen::mail;
 
 #[derive(Parser, Debug)]
 #[clap(bin_name = "watchmen")]
@@ -106,31 +109,15 @@ async fn main_internal(opt: &Cli) -> i32 {
 }
 
 async fn main_impl(config: &Config) -> anyhow::Result<i32> {
+    ensure_features_enabled(config)?;
+
     let result = execute(config)
         .await
         .context("Failed to execute application")?;
 
-    let return_code = if let Some(handler_path) = &config.execute.handler {
-        match handle(handler_path, result.code()).await {
-            Ok(return_code) => {
-                tracing::info!(
-                    "Process exit with {}, convert to {}",
-                    result.code(),
-                    return_code
-                );
-                return_code
-            }
-            Err(e) => {
-                // If the Lua code fails to run, return the process return code as is
-                tracing::warn!("{e:?}");
-                result.code()
-            }
-        }
-    } else {
-        tracing::info!("Process exit with {}", result.code());
-        result.code()
-    };
+    let return_code = resolve_return_code(config, result.code()).await;
 
+    #[cfg(feature = "mail")]
     if return_code != 0 {
         if let Some(mail_config) = &config.mail {
             mail::notify(&config.watchmen.id, mail_config, &result)
@@ -139,4 +126,44 @@ async fn main_impl(config: &Config) -> anyhow::Result<i32> {
         }
     }
     Ok(return_code)
+}
+
+/// Reject configurations that require features this binary was built without.
+#[cfg_attr(all(feature = "handler", feature = "mail"), allow(unused_variables))]
+fn ensure_features_enabled(config: &Config) -> anyhow::Result<()> {
+    #[cfg(not(feature = "handler"))]
+    if config.execute.handler.is_some() {
+        anyhow::bail!(
+            "execute.handler is configured but this binary was built without the `handler` feature"
+        );
+    }
+
+    #[cfg(not(feature = "mail"))]
+    if config.mail.is_some() {
+        anyhow::bail!("mail is configured but this binary was built without the `mail` feature");
+    }
+
+    Ok(())
+}
+
+#[cfg(feature = "handler")]
+async fn resolve_return_code(config: &Config, code: i32) -> i32 {
+    if let Some(handler_path) = &config.execute.handler {
+        match handle(handler_path, code).await {
+            Ok(converted) => {
+                tracing::info!("Process exit with {code}, convert to {converted}");
+                return converted;
+            }
+            // If the Lua code fails to run, return the process return code as is
+            Err(e) => tracing::warn!("{e:?}"),
+        }
+    }
+    tracing::info!("Process exit with {code}");
+    code
+}
+
+#[cfg(not(feature = "handler"))]
+async fn resolve_return_code(_config: &Config, code: i32) -> i32 {
+    tracing::info!("Process exit with {code}");
+    code
 }
